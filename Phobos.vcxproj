@@ -298,6 +298,12 @@
     <ClCompile Include="src\New\Type\Affiliated\TiberiumEaterTypeClass.cpp" />
     <ClCompile Include="src\New\Type\Affiliated\TintTypeClass.cpp" />
     <ClCompile Include="src\New\Type\Affiliated\TypeConvertGroup.cpp" />
+    <!-- src\UI\UserSettings -->
+    <ClCompile Include="src\UI\UserSettings\UserSettingsDialog.Bindings.cpp" />
+    <ClCompile Include="src\UI\UserSettings\UserSettingsDialog.Hooks.cpp" />
+    <ClCompile Include="src\UI\UserSettings\UserSettingsDialog.Layout.cpp" />
+    <ClCompile Include="src\UI\UserSettings\UserSettingsDialog.Schema.cpp" />
+    <ClCompile Include="src\UI\UserSettings\UserSettingsDialog.cpp" />
     <!-- src\Utilities -->
     <ClCompile Include="src\Utilities\Anchor.cpp" />
     <ClCompile Include="src\Utilities\AresAddressInit.cpp" />
@@ -442,6 +448,9 @@
     <ClInclude Include="src\New\Type\Affiliated\TiberiumEaterTypeClass.h" />
     <ClInclude Include="src\New\Type\Affiliated\TintTypeClass.h" />
     <ClInclude Include="src\New\Type\Affiliated\TypeConvertGroup.h" />
+    <!-- src\UI\UserSettings -->
+    <ClInclude Include="src\UI\UserSettings\UserSettingsDialog.Internal.h" />
+    <ClInclude Include="src\UI\UserSettings\UserSettingsDialog.h" />
     <!-- src\Utilities -->
     <ClInclude Include="src\Utilities\Anchor.h" />
     <ClInclude Include="src\Utilities\AresFunctions.h" />

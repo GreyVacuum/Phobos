@@ -2072,6 +2072,7 @@ PreserveCSFWhitespace=false      ; boolean
 - Global default value for `Wake.Grapple`, `Wake.Sinking` and `FallingDownDamage.Water` (by Noble_Fish)
 - [Techno power overrides for AI budgeting](New-or-Enhanced-Logics.md#ai-power-budgeting) (by Noble_Fish)
 - [Control of AI base plan rebuilding](New-or-Enhanced-Logics.md#ai-base-plan-rebuilding) (by Noble_Fish)
+- [In-game User Settings page driven by `uimd.ini`, with automatic layout, native button artwork, tooltips, conditional visibility and Audio bindings](User-Interface.md#in-game-options-page) (by GreyVacuum)
 
 #### Vanilla fixes:
 - Fixed the bug that buildings with passengers cannot unload via the Deploy hotkey or command bar button (by Noble_Fish)

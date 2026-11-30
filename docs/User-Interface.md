@@ -579,6 +579,342 @@ DisplayIncome.Houses=      ; Affected House Enumeration, defaults to [AudioVisua
 DisplayIncome.Offset=0,0   ; X,Y, pixels relative to default
 ```
 
+
+## In-game options page
+
+Phobos adds a **Phobos** button to the right-hand sidebar of the game options dialog (the `Game Controls` page, opened from the main menu or the in-game options). Clicking it opens a **User Settings** page. Pressing `Back` or the button again returns to the game options page. Every change is written to `RA2MD.INI` immediately.
+
+The page is fully data driven and disabled by default. It is described by the `[UserSettings]` section of `uimd.ini`; there is no built-in layout. Set `[UserSettings] Enabled=yes` to show the entry button. If the section is missing, `Enabled` is false and the page does not appear at all.
+
+Schema mistakes are reported in `debug.log` instead of being applied silently: an unknown `Type`, a `Parent`, `VisibleIf` or `EnableIf` that does not point to an earlier control, a layout expression that cannot be evaluated, a mapping key that does not apply to the item's type (`Scale` on a checkbox, `Step` on a list), and `Section`/`Key` on a `ComboBox` with `Persist=Resolution`. `Verbose=yes` adds a per-item summary of what each control is bound to and which mapping keys are in effect.
+
+```{note}
+Phobos reads and writes the game's own `RA2MD.INI` object (`CCINIClass::INI_RA2MD`), so the page keeps working when a launcher changes the working directory, for example yrpp-spawner. No private INI instance or file path is used.
+```
+
+Captions are plain text. Any caption can be localized by setting both `Text` (the English fallback) and `Csf` (the CSF key). When `Csf` is set, the CSF entry is shown if it exists and `Text` is used otherwise.
+
+### Page layout
+
+Define `[UserSettings]` in `uimd.ini`. A minimal page only needs a list of names; the rest has defaults:
+
+```ini
+[UserSettings]
+Enabled=yes
+Items=ToolTipDescriptions,ToolTipBlur,RealTimeTimers,ShowPowerDelta
+```
+
+Every item becomes a checkbox bound to the `[Phobos]` key of the same name, is captioned with its name split into words, and is stacked top to bottom. Nothing else is required.
+
+Page-level keys:
+
+```ini
+[UserSettings]
+; The whole feature is opt-in. While Enabled is false (the default) the dialog
+; behaves exactly like the vanilla one and no entry button appears.
+Enabled=false
+
+; Sidebar entry button. When EntryX/Y/W/H are omitted the button is placed
+; right below the last vanilla category button and copies its size.
+;EntryX=425
+;EntryY=176
+;EntryW=108
+;EntryH=23
+EntryText=Phobos
+;EntryTextCsf=GUI:MySettings.Entry
+;EntryTooltip=Open the Phobos settings page.
+;EntryTooltipCsf=GUI:MySettings.EntryTip
+
+Title=User Settings
+;TitleCsf=GUI:MySettings.Title
+Hint=Changes are saved to RA2MD.INI immediately.
+;HintCsf=GUI:MySettings.Hint
+
+; Controls in display order. Each name refers to <Name>.* keys below.
+Items=Tooltips,Blur,EffectsHeader,Opacity,Defaults
+```
+
+`Title`, `Hint`, `EntryText` and `EntryTooltip` accept the same `Csf` pairing as item captions. `TitleX/Y/W/H` and `HintX/Y/W/H` move the page title and the hint line and accept the same expressions as item coordinates; the defaults are `12,16,300,14` and `12,296,400,12`.
+
+`MaxControls` caps the number of entries `Items` may contain. It defaults to `128` and is clamped to `1`-`1024`. Entries beyond the limit are ignored.
+
+Instead of one long `Items` line, items can also be numbered. `Item1=Name1`, `Item2=Name2`, ... are read until the first gap; `ItemCount` sets how far to scan when the numbering has holes.
+
+```ini
+[UserSettings]
+ItemCount=3
+Item1=ToolTipDescriptions
+Item2=ToolTipBlur
+Item3=RealTimeTimers
+```
+
+`Verbose=yes` writes a per-item summary to `debug.log` after the schema is loaded: type, bound section and key, range, step and which mapping keys are in effect. Use it to tell a working key from a silently ignored one without attaching a debugger.
+
+`Text` holds the literal caption and is also the fallback. `Csf` holds a CSF key and takes priority when the key exists. The legacy `Text=CSF key|English fallback` form is still accepted when `Csf` is not set. Coordinates and sizes use dialog units of the 533x369 Game Controls dialog.
+
+### Automatic layout
+
+Items do not have to declare coordinates. With `AutoLayout=yes` (the default) each root item is placed below the previous one, using `PageLeft`, `PageTop`, `PageRight` and `RowSpacing`, and is stretched to the page width. Any coordinate the author does write wins over the automatic one and moves the following items down accordingly.
+
+```ini
+[UserSettings]
+PageLeft=12      ; left margin, default 12
+PageTop=52       ; Y of the first item, default 52
+PageRight=12     ; right margin, default 12
+RowSpacing=4     ; gap between items, default 4
+```
+
+Items inside a `ScrollPanel` are stacked the same way inside the panel, leaving room for the scrollbar. An item that omits `H` gets a height that matches its type (a checkbox row is shorter than a button). Set `AutoLayout=no` to always start from the declared values; a missing value then falls back to `X=12`, `Y=52`, `W=128`, `H=12`.
+
+Each item supports these keys:
+
+| Key | Description |
+|-----|-------------|
+| `Type` | `Checkbox` (default), `Slider`, `Header`, `Label`, `Button`, `ComboBox`, `ListBox`, `Edit`, `HotKey`, `ScrollPanel` or `Divider`. A resolution picker is a `ComboBox` with `Persist=Resolution`, not a type of its own; the old `Type=Resolution` spelling is still accepted as a deprecated alias. Unknown values are reported in `debug.log` and fall back to `Checkbox`. |
+| `NoBind` | `yes` keeps an item display only. Without it a `Checkbox`, `Slider`, `ComboBox`, `ListBox`, `Edit` or `HotKey` that declares no key is bound to `[Phobos]` under the item name. |
+| `Text` | Caption or label, used as the fallback when no CSF key is set. When omitted, the item name is split into words (`ToolTipBlur` becomes `Tool Tip Blur`). |
+| `Csf` | CSF key shown when it exists. Takes priority over `Text`. |
+| `TextCsf` | Alias of `Csf`, matching the page-level `TitleCsf`, `HintCsf` and `EntryTextCsf` naming. |
+| `Tooltip` | Tooltip shown while the pointer rests on the control. Same fallback rules as `Text`. `\n` starts a new line. |
+| `TooltipCsf` | CSF key for `Tooltip`. |
+| `Bind` | Short form of `Section` + `Key`. `Bind=ShowPowerDelta` targets `[Phobos] -> ShowPowerDelta`; `Bind=Options.GameSpeed` targets `[Options] -> GameSpeed`. Ignored when `Key` is set. |
+| `Section` | Target INI section. Defaults to `Phobos` when `Key` is set. |
+| `Key` | Target INI key. Controls without a key are display only. |
+| `Default` | Value used by `ResetDefaults` and by controls that are not tied to a live engine key. For keys Phobos or the game already manages, the current engine value is used when the INI entry is missing, so no duplicate default is declared here. With `Persist=Resolution` this is the reset mode, for example `1024x768`. With `Invert=yes` the value is written in stored form. |
+| `Min`, `Max` | Slider range. Defaults are `0` and `100`. A reversed pair is swapped. |
+| `Step` | Slider step. `0` (default) keeps the native one-unit step. A larger value snaps dragging and keyboard scrolling to multiples of `Step` counted from `Min`; the maximum stays reachable even when it is not a multiple of `Step`. |
+| `Format` | Slider value format. `%d` is replaced by the current value, for example `%d fps`. Exactly one `%d` is allowed and other percent signs must be written as `%%`; a format that does not follow this falls back to plain `%d`. |
+| `Suffix` | Text appended to the value without touching `Format`, for example `%` or ` ms`. Shorter than writing `Format=%d%%` when the format itself is the default. |
+| `Options` | Entries separated by commas. A bare label is numbered automatically: `Off,On,Auto` becomes `0,1,2`. An entry may pin its value with `value\|label`, and the following bare labels continue from it (`0\|Off,On` is `0,1`). A label may be a CSF key or use the `CSF key\|fallback` form. With `Persist=Resolution` it is a plain `WxH` list such as `800x600,1024x768`, and an empty list means "every mode the display driver reports". |
+| `Persist` | How a `ComboBox` stores its selection. `Value` (default) writes the option's number to `Section`/`Key`. `Resolution` writes the option as the `[Video] -> ScreenWidth` and `ScreenHeight` pair instead, and is ignored on any other type. |
+| `X`, `Y`, `W`, `H` | Position and size in dialog units. Omitted values are filled in by [automatic layout](#automatic-layout). Expressions are supported, see [Dynamic layout](#dynamic-layout). |
+| `Indent` | Extra left inset in dialog units, on top of `X`. Nests an item visually without moving it into a panel. |
+| `Scale` | Stores `ControlValue / Scale` instead of the raw value. `Scale=10` turns a `0`-`10` slider into a stored `0.0`-`1.0` decimal. Default is `1`. |
+| `Offset` | Value added to the stored number: `stored = Offset + ControlValue / Scale`. Default is `0`. |
+| `AsFloat` | Stores the value as a decimal instead of an integer. Implied for keys that the game stores as floats, such as the audio volumes. |
+| `Invert` | The INI key stores the opposite of what the control shows. For a checkbox this flips the stored boolean; for a slider the control value becomes `Min + Max - stored`. `Invert=no` forces the native default off for a key that normally inverts. |
+| `VisibleIf` | Condition that must hold for the item to be shown. See [Conditions](#conditions). |
+| `EnableIf` | Condition that must hold for the item to stay enabled; otherwise it is greyed out but keeps its value. Same syntax as `VisibleIf`. |
+| `Action` | Button action: `ResetDefaults` or `Close`. |
+| `Parent` | Name of the `ScrollPanel` this control belongs to. Coordinates become relative to the panel. A reference that is not a panel defined earlier is reported in `debug.log` and ignored. |
+
+`Label` is a plain static text line. `Divider` draws a horizontal separator and ignores `Text`. `Button` and the page entry use the game's standard owner-draw button artwork through its native skinning path. They react to mouse down/up and trigger their `Action` when clicked. `ComboBox` and `ListBox` are choice controls: the vanilla UI has no usable combo box or list box artwork, so they are drawn with the native trackbar plus a text label that shows the selected option; `Options` still lists the values. When the stored value is not one of the listed entries, it is appended as its own selectable entry and logged, so simply opening the page can never rewrite the configuration to the first option. `HotKey` is a native hotkey field; the value is stored as `MAKEWORD(virtual key, modifiers)`. A `ComboBox` with `Persist=Resolution` is a resolution picker: its `Options` are the screen modes reported by the display driver (the same source the game's own display list uses), filtered to sizes the game UI can use and always including the current mode. Its selection is written to `[Video] -> ScreenWidth` and `ScreenHeight`, exactly like the vanilla video settings, and takes effect on the next launch. The page does not rebuild the display surfaces while the game is running: that requires an engine routine whose calling convention is not verified, and changing the two values in the live options object without rebuilding the surfaces would leave the engine drawing at the old size. Set `Options` to override the automatic list, for example `Options=1024x768,1280x720,1920x1080`. Because it is a pair of keys rather than one number, `Min`, `Max`, `Step`, `Format`, `Suffix`, `Scale`, `Offset`, `AsFloat`, `Invert` and `Bind`/`Section`/`Key` have no meaning for it and are reported in `debug.log` when present. `Edit` is created after the skin pass so it stays a normal text field. When an `Edit` is bound to a numeric `[Phobos]` key, a value that parses as a plain integer is applied to the live variable when the field loses focus; anything else is saved as text only.
+
+### Conditions
+
+`VisibleIf` and `EnableIf` take a condition made of one or more terms joined by `&`. Every term must hold.
+
+| Term | Holds when |
+|------|------------|
+| `Name` | The referenced item is not zero. For a checkbox: it is checked. |
+| `!Name` | The referenced item is zero / unchecked. |
+| `Name=1`, `Name=2` | The referenced item has exactly that value. |
+| `Name=yes`, `Name=no` | Same as `1` and `0`. |
+
+A term may reference any earlier `Checkbox`, `Slider`, `ComboBox`, `ListBox`, `Edit` or `HotKey` item. Referencing an item that is not defined before the current one, or that has no value (header, label, divider, button, panel), is reported in `debug.log` and the whole condition is dropped, so a typo can never leave a control permanently hidden.
+
+Conditions are re-evaluated whenever a referenced value changes: a checkbox click, a slider or choice drag, and an `Edit` or `HotKey` field losing focus. The page reacts immediately, so a hidden row appears as soon as its switch is turned on instead of only after leaving and re-entering the page.
+
+```ini
+[UserSettings]
+Items=UseCustom,Amount,Mode,Modes
+
+UseCustom.Type=Checkbox
+UseCustom.Bind=MyFeature.Enabled
+
+Amount.Type=Slider
+Amount.Bind=MyFeature.Amount
+Amount.Min=1
+Amount.Max=50
+Amount.VisibleIf=UseCustom          ; only while the checkbox is checked
+
+Mode.Type=ComboBox
+Mode.Bind=MyFeature.Mode
+Mode.Options=Off,On,Auto
+Mode.VisibleIf=UseCustom
+
+Modes.Type=Slider
+Modes.Bind=MyFeature.ModeCount
+Modes.VisibleIf=UseCustom & Mode=2   ; only for the "Auto" mode
+```
+
+`EnableIf` keeps the control visible but greyed out, which is the better choice when hiding it would make the page jump:
+
+```ini
+Amount.EnableIf=UseCustom
+```
+
+### Value mapping
+
+Most keys are stored exactly as the control shows them. Three optional keys describe the rest:
+
+```ini
+; Control 0..10, stored 0.0 .. 1.0 as a decimal
+Volume.Type=Slider
+Volume.Bind=Audio.SoundVolume
+Volume.Min=0
+Volume.Max=10
+Volume.Scale=10
+Volume.AsFloat=yes
+
+; Control shows the inverted number: stored = 6 - shown
+Speed.Type=Slider
+Speed.Bind=CampaignDefaultGameSpeed
+Speed.Min=0
+Speed.Max=6
+Speed.Invert=yes
+
+; INI key stores the opposite of the checkbox
+NoSound.Type=Checkbox
+NoSound.Bind=MyFeature.DisableSound
+NoSound.Invert=yes
+```
+
+The full relation is `stored = Offset + ControlValue / Scale`, and `ControlValue = (stored - Offset) * Scale`. With `Invert` the control value is mirrored around `Min + Max` before that relation is applied, so `Invert` needs an explicit `Min` and `Max`.
+
+Keys that already have a native binding keep their own mapping when the item says nothing, which is why the audio volumes work with `Min=0`, `Max=10` and no `Scale`. Declaring `Scale`, `Offset` or `AsFloat` replaces the native mapping for that item.
+
+### Reset to defaults
+
+`Action=ResetDefaults` restores every bound item to its `Default` value, writes the file once and refreshes the page. Items without `Default` fall back to their type default (`no` for a checkbox) or keep their current value (`Slider`, `Edit`, and a `ComboBox` whose `Default` names no listed entry), so a reset never writes a value the player did not choose. A `ComboBox` with `Persist=Resolution` resets to the `Default` mode written as `WxH`.
+
+Each change is written and applied as soon as it is made, so the dialog's Cancel button only closes the page: it does not undo anything that was already applied. Treat this page like the game's own options screens, where leaving the dialog is the only commit step.
+
+
+All edits are written to `RA2MD.INI` at once. `[Phobos]` keys are also applied to the running game immediately. Known `[Options]`, `[Video]` and `[Audio]` keys are applied through the live game settings and native audio handlers. Keys the game itself copies back from the vanilla dialog controls when it closes (`GameSpeed`, `ScrollRate`, the difficulty sliders, `ToolTips`, `UnitActionLines`, `ShowHidden`) are kept in sync so the page changes are not reverted. Other keys are stored for the next settings load.
+
+The following native `[Audio]` keys have live bindings. Add them to `Items` in `uimd.ini` to show controls; the page does not create an audio layout automatically.
+
+| Key | Control | Runtime behavior |
+|-----|---------|------------------|
+| `SoundVolume`, `VoiceVolume`, `ScoreVolume` | `Slider` | Use `Min=0` and `Max=10`. These map to native values from `0.0` to `1.0` in steps of `0.1`, and call the game's volume handlers while dragging. `ScoreVolume` is stored in the game options field named `MovieVolume`. |
+| `IsScoreRepeat`, `IsScoreShuffle` | `Checkbox` | Update the current game options and the active music player state. |
+| `InGameMusic` | `Checkbox` | Updates the flag checked by the game's music loop. |
+| `SoundLatency` | `Slider`, `ComboBox` or `ListBox` | Stored as a 16-bit integer. The audio stream reads it when initialized, so an existing stream does not change latency immediately. |
+
+For example, `SoundVolume` can be exposed with `SoundVolume.Type=Slider`, `SoundVolume.Section=Audio`, `SoundVolume.Key=SoundVolume`, `SoundVolume.Min=0` and `SoundVolume.Max=10`. The native float is still saved as a decimal from `0.0` to `1.0`; the slider uses the game's 0-to-10 scale. If the control is used with `ResetDefaults`, set `Default` in slider units as well.
+
+### Dynamic layout
+
+`X`, `Y`, `W` and `H` accept an integer expression instead of a fixed number. Variables are written between dollar signs and can be combined with `+`, `-`, `*`, `/` and parentheses:
+
+| Token | Value |
+|-------|-------|
+| `$DlgW$`, `$DlgH$` | Dialog client size in dialog units. |
+| `$Name.X$`, `$Name.Y$` | Position of a control listed earlier in `Items`. |
+| `$Name.W$`, `$Name.H$` | Size of a control listed earlier in `Items`. |
+| `$Name.Right$`, `$Name.Bottom$` | Right and bottom edge of a control listed earlier in `Items`. |
+
+For example, to keep a panel full width with a fixed right margin and place a button under it:
+
+```ini
+Panel.Type=ScrollPanel
+Panel.X=12
+Panel.Y=60
+Panel.W=$DlgW$ - 24
+Panel.H=120
+
+Okay.Type=Button
+Okay.X=$DlgW$ - 100
+Okay.Y=$Panel.Bottom$ + 8
+Okay.W=88
+Okay.H=23
+Okay.Text=OK
+```
+
+Referenced controls must appear **before** the control that uses them in `Items`. If a token cannot be resolved the original numeric value from `X`/`Y`/`W`/`H` is kept. `EntryX`, `EntryY`, `EntryW` and `EntryH` accept the same syntax.
+
+The same schema also covers the keys read by [yrpp-spawner](https://github.com/CnCNet/yrpp-spawner) from `RA2MD.INI`: point `Section` and `Key` at `[Options]`, `[Video]` or `[Debug]` entries such as `Options -> AllowTaunts`, `Video -> Video.Windowed` or `Debug -> MPDebug`. These are applied at runtime where the game exposes a live flag; the remaining spawner keys (patches, DirectDraw, process options) are stored in the INI and take effect on the next launch. Because Phobos writes through `CCINIClass::INI_RA2MD`, keys owned by the spawner are preserved.
+
+#### When a key actually applies
+
+Not every key can change the running game. The page is honest about the difference and logs it rather than pretending:
+
+| Binding | Applied |
+|---------|---------|
+| `[Phobos]` boolean and integer keys (tooltips, counters, timers, board opacity, labels and records count, sidebar significance) | Immediately, by writing the live `Phobos::Config` variable. `CampaignDefaultGameSpeed` is stored as `6 - value`, matching how Phobos reads it; declare that item with `Min=0` and `Max=6`. |
+| `[Options]`, `[Audio]` keys backed by `GameOptionsClass` (game speed, difficulty, scroll, detail, tooltips, volumes, score repeat/shuffle, sound latency) | Immediately. Volume sliders call the same handlers the vanilla Audio page uses. |
+| `[Audio] IsScoreRepeat`, `IsScoreShuffle` | Immediately, on both the `GameOptionsClass` flags and the `ThemeClass` ones. |
+| `[Options] AllowTaunts`, `[Options] MPDEBUG`, `[Debug] MPDebug`, `[Debug] MPDebug.Show` | Immediately, through `SessionClass::Instance.LANTaunts` / `Game::EnableMPDebug` / `Game::EnableMPSyncDebug` / `Game::DrawMPDebugStats`. Requires a `phobos-dev` YRpp that declares these fields. |
+| `[Video] Video.Windowed` | Next launch. The windowed flag is consumed by the spawner when it creates the window; flipping it mid-session would leave the game windowed in name only. |
+| `[Video] ScreenWidth`, `ScreenHeight` | Next launch. The page refuses to write them into the live options object, because that would make the engine lay out for the new size while still drawing at the old one. Use a `ComboBox` with `Persist=Resolution` instead. |
+| `[Options] UnitPowerDrain` | Not managed here. Phobos reads it from `rulesmd.ini` `[General]`, which is a mod file, not a player setting. |
+| Any other `Section`/`Key` | Written to `RA2MD.INI` only; it is up to whoever reads that key to pick it up. |
+
+#### Example
+
+A page that combines a header, a divider, a scrolling panel, a reset button, a resolution list and a hotkey field. No item declares a coordinate, so everything is stacked automatically:
+
+```ini
+[UserSettings]
+Enabled=yes
+PageTop=48
+RowSpacing=3
+Items=Header,ToolTipDescriptions,ToolTipBlur,Divider,Panel,VanillaToolTips,Reset,Screen,Key
+
+Header.Type=Header
+Header.Text=Gameplay
+
+ToolTipDescriptions.Bind=ToolTipDescriptions
+ToolTipDescriptions.Text=Detailed tooltips
+ToolTipDescriptions.Tooltip=Shows a description box while the pointer\nrests on an object.
+
+ToolTipBlur.Bind=ToolTipBlur
+ToolTipBlur.Text=Blur the tooltip background
+
+Divider.Type=Divider
+
+; A panel scrolls its children with the wheel, the scrollbar or the arrow keys.
+; Children stack inside it, leaving room for the scrollbar.
+Panel.Type=ScrollPanel
+Panel.H=96
+
+PanelDetail.Type=Slider
+PanelDetail.Parent=Panel
+PanelDetail.Bind=Options.DetailLevel
+PanelDetail.Text=Detail level
+PanelDetail.Min=0
+PanelDetail.Max=2
+PanelDetail.Default=2
+PanelDetail.EnableIf=ToolTipDescriptions
+
+VanillaToolTips.Type=Checkbox
+VanillaToolTips.Parent=Panel
+VanillaToolTips.Bind=Options.ToolTips
+VanillaToolTips.Text=Game tooltips
+VanillaToolTips.Default=yes
+
+Reset.Type=Button
+Reset.Text=Reset to defaults
+Reset.Action=ResetDefaults
+
+Screen.Type=ComboBox
+Screen.Persist=Resolution
+Screen.Text=Resolution
+Screen.Default=1024x768
+
+Key.Type=HotKey
+Key.Text=Hotkey
+Key.Bind=MyHotkey
+```
+
+`HotKey` stores `MAKEWORD(virtual key, modifiers)` as an integer. The example uses an item named `Key`; any name is allowed.
+
+Items that need an exact position still accept `X`, `Y`, `W` and `H`, and any declared coordinate pushes the following automatic ones down. Mixing both styles is supported, so a page can be automatic at the top and precisely placed at the bottom.
+
+The keyboard arrows, mouse wheel and the panel scrollbar scroll a `ScrollPanel`. Children that leave the panel are hidden until they scroll back in.
+
+### CSF keys
+
+Phobos does not ship CSF entries for this page; captions are plain text and `Csf` is optional. To translate a page, add your own keys to your CSF file and reference them with `Csf`, keeping `Text` as the English fallback:
+
+Tooltips are localized the same way: `Tooltip` holds the fallback and `TooltipCsf` the key.
+
+```ini
+Tooltips.Text=Detailed tooltips
+Tooltips.Csf=GUI:MySettings.ToolTips
+```
+
 ## Hotkey Commands
 
 ### `[ ]` Cycle Selection
